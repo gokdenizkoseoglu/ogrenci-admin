@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sınav Asistanı — Yönetim Konsolu</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased selection:bg-blue-500 selection:text-white">
+
+  <!-- Bildirim Toast Mesajı (alert() yerine) -->
+  <div id="toastBox" class="fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-sm font-medium text-slate-100 shadow-2xl transition-all"></div>
+
+  <!-- GİRİŞ EKRANI -->
+  <div id="loginView" class="flex min-h-screen items-center justify-center px-4">
+    <div class="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/90 p-8 shadow-2xl">
+      <div class="mb-6 text-center">
+        <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-blue-600/20 text-blue-400">
+          <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+        </div>
+        <h1 class="text-xl font-bold text-white">Sınav Asistanı Admin</h1>
+        <p class="mt-1 text-sm text-slate-400">Yönetici hesabınızla oturum açın</p>
+      </div>
+
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label class="mb-1.5 block text-xs font-medium text-slate-300">Yönetici E-posta</label>
+          <input type="email" id="emailInput" required placeholder="admin@ornek.com"
+            class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none" />
+        </div>
+        <div>
+          <label class="mb-1.5 block text-xs font-medium text-slate-300">Şifre</label>
+          <input type="password" id="passInput" required placeholder="••••••••"
+            class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none" />
+        </div>
+        <button type="submit" id="loginBtn"
+          class="w-full rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:opacity-50">
+          Giriş Yap
+        </button>
+      </form>
+      <p id="loginError" class="mt-4 text-center text-xs font-medium text-red-400"></p>
+    </div>
+  </div>
+
+  <!-- YÖNETİM PANELİ -->
+  <div id="adminView" class="hidden">
+    <!-- Üst Menü -->
+    <header class="sticky top-0 z-30 border-b border-slate-800 bg-slate-900/80 backdrop-blur-md">
+      <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
+        <div class="flex items-center gap-3">
+          <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 font-bold text-white">SA</div>
+          <div>
+            <h1 class="text-base font-bold text-white sm:text-lg">Sınav Asistanı — Kontrol Merkezi</h1>
+            <p class="text-xs text-slate-400">Proje: <span class="font-mono text-slate-300">sinav-asistani-7e8ec</span></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="refreshAllBtn" class="rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:bg-slate-700">
+            Tümünü Yenile
+          </button>
+          <button id="logoutBtn" class="rounded-xl bg-red-600/20 px-3.5 py-2 text-xs font-semibold text-red-400 transition hover:bg-red-600/30">
+            Çıkış Yap
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <!-- Özet Kartlar -->
+      <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+          <div class="text-xs font-medium text-slate-400">Kayıtlı Kullanıcı</div>
+          <div id="statUsers" class="mt-2 text-2xl font-bold text-white">-</div>
+        </div>
+        <div class="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+          <div class="text-xs font-medium text-slate-400">Forum Başlıkları</div>
+          <div id="statPosts" class="mt-2 text-2xl font-bold text-white">-</div>
+        </div>
+        <div class="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+          <div class="text-xs font-medium text-slate-400">Açık Hata Kaydı</div>
+          <div id="statLogs" class="mt-2 text-2xl font-bold text-amber-400">-</div>
+        </div>
+        <div class="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-400">AI Proxy Sağlığı</span>
+            <button id="pingAiBtn" class="rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-medium text-blue-400 hover:bg-slate-700">Test Et</button>
+          </div>
+          <div id="aiHealthStatus" class="mt-2 text-sm font-semibold text-slate-300">Bekleniyor...</div>
+        </div>
+      </div>
+
+      <!-- Sekme Navigasyonu -->
+      <div class="mb-6 flex flex-wrap gap-2 border-b border-slate-800 pb-3">
+        <button data-tab="tabConfig" class="tab-btn rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white">Duyurular & Sistem</button>
+        <button data-tab="tabCommunity" class="tab-btn rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-400 hover:bg-slate-800">Forum & Sohbet Moderasyonu</button>
+        <button data-tab="tabUsers" class="tab-btn rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-400 hover:bg-slate-800">Kullanıcılar</button>
+        <button data-tab="tabLogs" class="tab-btn rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-400 hover:bg-slate-800">Hata Logları</button>
+      </div>
+
+      <!-- SEKME 1: DUYURULAR & SİSTEM AYARLARI -->
+      <section id="tabConfig" class="tab-panel grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <!-- Mevcut Sistem Duyuruları (system_announcements) -->
+        <div class="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+          <h2 class="text-base font-bold text-white">Sistem Duyuruları (system_announcements)</h2>
+          <p class="mt-1 text-xs text-slate-400">Ana sitedeki duyuru panosuna doğrudan eklenir.</p>
+          <form id="announcementForm" class="mt-4 space-y-3">
+            <input type="text" id="annTitleInput" required placeholder="Duyuru Başlığı (Örn: Yeni Deneme Analizi)"
+              class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white focus:border-blue-500 focus:outline-none" />
+            <textarea id="annTextInput" rows="2" required placeholder="Duyuru içeriği..."
+              class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"></textarea>
+            <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500">
+              Duyuru Yayınla
+            </button>
+          </form>
+
+          <div id="announcementsList" class="mt-5 space-y-2.5 border-t border-slate-800 pt-4">
+            <div class="text-xs text-slate-500">Yükleniyor...</div>
+          </div>
+        </div>
+
+        <!-- Canlı Kontrol Anahtarları (system_config/global) -->
+        <div class="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+          <h2 class="text-base font-bold text-white">Canlı Uygulama Kontrolü (Remote Config)</h2>
+          <p class="mt-1 text-xs text-slate-400">Kod güncellemesi yapmadan ana sitenin davranışını değiştirir.</p>
+
+          <div class="mt-4 space-y-4">
+            <label class="flex cursor-pointer items-center justify-between rounded-xl border border-slate-800 bg-slate-950 p-3.5">
+              <div>
+                <div class="text-sm font-semibold text-white">Bakım Modu</div>
+                <div class="text-xs text-slate-400">Ana sitede bakım bildirimi gösterir</div>
+              </div>
+              <input type="checkbox" id="maintenanceToggle" class="h-5 w-5 rounded accent-blue-600" />
+            </label>
+
+            <label class="flex cursor-pointer items-center justify-between rounded-xl border border-slate-800 bg-slate-950 p-3.5">
+              <div>
+                <div class="text-sm font-semibold text-white">Akıllı Çalışma Koçu (AI)</div>
+                <div class="text-xs text-slate-400">Kapalıyken yapay zekâ isteklerini durdurur</div>
+              </div>
+              <input type="checkbox" id="aiEnabledToggle" checked class="h-5 w-5 rounded accent-blue-600" />
+            </label>
+
+            <div>
+              <label class="mb-1 block text-xs font-medium text-slate-300">Üst Bilgi Şeridi (Banner)</label>
+              <input type="text" id="bannerTextInput" placeholder="Boş bırakılırsa gizlenir..."
+                class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white focus:border-blue-500 focus:outline-none" />
+            </div>
+
+            <button id="saveConfigBtn" class="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500">
+              Ayarları Kaydet
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEKME 2: FORUM & SOHBET MODERASYONU -->
+      <section id="tabCommunity" class="tab-panel hidden grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <!-- Forum Başlıkları -->
+        <div class="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+          <h2 class="mb-4 text-base font-bold text-white">Forum Başlıkları (community_posts)</h2>
+          <div id="postsList" class="max-h-[480px] space-y-3 overflow-y-auto pr-1">
+            <div class="text-xs text-slate-500">Yükleniyor...</div>
+          </div>
+        </div>
+
+        <!-- Sohbet Odaları -->
+        <div class="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+          <h2 class="mb-4 text-base font-bold text-white">Son Sohbet Mesajları (room_messages)</h2>
+          <div id="messagesList" class="max-h-[480px] space-y-3 overflow-y-auto pr-1">
+            <div class="text-xs text-slate-500">Yükleniyor...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEKME 3: KULLANICILAR -->
+      <section id="tabUsers" class="tab-panel hidden rounded-2xl border border-slate-800 bg-slate-900 p-6">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-base font-bold text-white">Kayıtlı Kullanıcılar (users)</h2>
+          <input type="text" id="userSearchInput" placeholder="İsim veya UID ara..."
+            class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-xs text-white sm:w-64 focus:border-blue-500 focus:outline-none" />
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="border-b border-slate-800 text-slate-400">
+              <tr>
+                <th class="py-3 pr-4">Kullanıcı / UID</th>
+                <th class="py-3 pr-4">Alan / Hedef</th>
+                <th class="py-3 pr-4">Durum</th>
+                <th class="py-3 text-right">İşlem</th>
+              </tr>
+            </thead>
+            <tbody id="usersTableBody" class="divide-y divide-slate-800/70">
+              <tr><td colspan="4" class="py-4 text-slate-500">Yükleniyor...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SEKME 4: HATA LOGLARI -->
+      <section id="tabLogs" class="tab-panel hidden rounded-2xl border border-slate-800 bg-slate-900 p-6">
+        <div class="mb-4 flex items-center justify-between">
+          <h2 class="text-base font-bold text-white">İstemci & Sistem Hata Logları (dev_logs)</h2>
+          <button id="clearAllLogsBtn" class="rounded-xl bg-red-600/20 px-3 py-1.5 text-xs font-semibold text-red-400 hover:bg-red-600/30">
+            Tümünü Temizle
+          </button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="border-b border-slate-800 text-slate-400">
+              <tr>
+                <th class="py-3 pr-4">Tarih</th>
+                <th class="py-3 pr-4">Modül</th>
+                <th class="py-3 pr-4">Hata Detayı</th>
+                <th class="py-3 text-right">İşlem</th>
+              </tr>
+            </thead>
+            <tbody id="logsTableBody" class="divide-y divide-slate-800/70">
+              <tr><td colspan="4" class="py-4 text-slate-500">Yükleniyor...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Firebase & Yönetim Mantığı -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore, doc, getDoc, setDoc, addDoc, collection, getDocs, deleteDoc, updateDoc, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // Yetkili Yönetici UID ve Proxy Adresi
+    const ADMIN_UID = "DqjpjV1RlpaaDZvQ9e5Omr8PEzt2";
+    const AI_PROXY_URL = "https://sinav-asistani-proxy.gkdeniza-44-5.workers.dev";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBSY5KuxLCvt6ogL_5i_xgVJR0e0uXUhNE",
+      authDomain: "sinav-asistani-7e8ec.firebaseapp.com",
+      projectId: "sinav-asistani-7e8ec",
+      storageBucket: "sinav-asistani-7e8ec.firebasestorage.app",
+      messagingSenderId: "806889698373",
+      appId: "1:806889698373:web:5f5879e1f4dd0c6e205f2c",
+      measurementId: "G-H3K203GJ97"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    let cachedUsers = [];
+
+    // Bildirim gösterici
+    function showToast(msg, isError = false) {
+      const box = document.getElementById("toastBox");
+      box.textContent = msg;
+      box.className = `fixed bottom-5 right-5 z-50 max-w-sm rounded-xl border px-4 py-3 text-sm font-medium shadow-2xl ${
+        isError ? "border-red-500/40 bg-red-950 text-red-200" : "border-emerald-500/40 bg-slate-900 text-emerald-300"
+      }`;
+      box.classList.remove("hidden");
+      setTimeout(() => box.classList.add("hidden"), 3200);
+    }
+
+    // Sekme geçişleri
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => {
+          b.classList.remove("bg-blue-600", "text-white");
+          b.classList.add("bg-slate-900", "text-slate-400");
+        });
+        btn.classList.remove("bg-slate-900", "text-slate-400");
+        btn.classList.add("bg-blue-600", "text-white");
+
+        const target = btn.getAttribute("data-tab");
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.add("hidden"));
+        document.getElementById(target).classList.remove("hidden");
+      });
+    });
+
+    // Giriş formu
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById("loginError");
+      const btn = document.getElementById("loginBtn");
+      errEl.textContent = "";
+      btn.disabled = true;
+      try {
+        await signInWithEmailAndPassword(
+          auth,
+          document.getElementById("emailInput").value.trim(),
+          document.getElementById("passInput").value
+        );
+      } catch (err) {
+        errEl.textContent = "Giriş başarısız: " + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => signOut(auth));
+
+    // Oturum kontrolü
+    onAuthStateChanged(auth, async (user) => {
+      if (user && user.uid === ADMIN_UID) {
+        document.getElementById("loginView").classList.add("hidden");
+        document.getElementById("adminView").classList.remove("hidden");
+        await refreshAll();
+      } else {
+        if (user) {
+          await signOut(auth);
+          document.getElementById("loginError").textContent = "Yetkisiz kullanıcı: Yönetici UID eşleşmedi.";
+        }
+        document.getElementById("adminView").classList.add("hidden");
+        document.getElementById("loginView").classList.remove("hidden");
+      }
+    });
+
+    async function refreshAll() {
+      await Promise.all([
+        loadConfig(),
+        loadAnnouncements(),
+        loadCommunity(),
+        loadUsers(),
+        loadLogs()
+      ]);
+    }
+
+    document.getElementById("refreshAllBtn").addEventListener("click", async () => {
+      showToast("Veriler yenileniyor...");
+      await refreshAll();
+    });
+
+    // 1. Remote Config
+    async function loadConfig() {
+      try {
+        const snap = await getDoc(doc(db, "system_config", "global"));
+        if (snap.exists()) {
+          const d = snap.data();
+          document.getElementById("maintenanceToggle").checked = !!d.maintenanceMode;
+          document.getElementById("aiEnabledToggle").checked = d.aiEnabled !== false;
+          document.getElementById("bannerTextInput").value = d.bannerText || "";
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    document.getElementById("saveConfigBtn").addEventListener("click", async () => {
+      try {
+        await setDoc(doc(db, "system_config", "global"), {
+          maintenanceMode: document.getElementById("maintenanceToggle").checked,
+          aiEnabled: document.getElementById("aiEnabledToggle").checked,
+          bannerText: document.getElementById("bannerTextInput").value.trim(),
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+        showToast("Canlı ayarlar güncellendi.");
+      } catch (e) {
+        showToast("Kayıt hatası: " + e.message, true);
+      }
+    });
+
+    // 2. Sistem Duyuruları (system_announcements)
+    async function loadAnnouncements() {
+      const list = document.getElementById("announcementsList");
+      try {
+        const snap = await getDocs(collection(db, "system_announcements"));
+        if (snap.empty) {
+          list.innerHTML = `<div class="text-xs text-slate-500">Aktif duyuru bulunmuyor.</div>`;
+          return;
+        }
+        list.innerHTML = "";
+        snap.forEach((dSnap) => {
+          const d = dSnap.data();
+          const item = document.createElement("div");
+          item.className = "flex items-start justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950 p-3";
+          item.innerHTML = `
+            <div>
+              <div class="text-xs font-bold text-white">${escapeHtml(d.title || "Duyuru")}</div>
+              <div class="mt-0.5 text-xs text-slate-400">${escapeHtml(d.content || d.text || "")}</div>
+            </div>
+            <button class="rounded-lg bg-red-600/20 px-2.5 py-1 text-xs font-medium text-red-400 hover:bg-red-600/30">Sil</button>
+          `;
+          item.querySelector("button").onclick = async () => {
+            await deleteDoc(doc(db, "system_announcements", dSnap.id));
+            showToast("Duyuru silindi.");
+            loadAnnouncements();
+          };
+          list.appendChild(item);
+        });
+      } catch (e) {
+        list.innerHTML = `<div class="text-xs text-red-400">Hata: ${e.message}</div>`;
+      }
+    }
+
+    document.getElementById("announcementForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await addDoc(collection(db, "system_announcements"), {
+          title: document.getElementById("annTitleInput").value.trim(),
+          content: document.getElementById("annTextInput").value.trim(),
+          createdAt: serverTimestamp()
+        });
+        document.getElementById("annTitleInput").value = "";
+        document.getElementById("annTextInput").value = "";
+        showToast("Duyuru yayınlandı.");
+        loadAnnouncements();
+      } catch (err) {
+        showToast("Duyuru eklenemedi: " + err.message, true);
+      }
+    });
+
+    // 3. Forum ve Sohbet Moderasyonu
+    async function loadCommunity() {
+      const postsList = document.getElementById("postsList");
+      const messagesList = document.getElementById("messagesList");
+
+      try {
+        const postSnap = await getDocs(collection(db, "community_posts"));
+        document.getElementById("statPosts").textContent = postSnap.size;
+        if (postSnap.empty) {
+          postsList.innerHTML = `<div class="text-xs text-slate-500">Forum başlığı bulunamadı.</div>`;
+        } else {
+          postsList.innerHTML = "";
+          postSnap.forEach((pSnap) => {
+            const p = pSnap.data();
+            const card = document.createElement("div");
+            card.className = "rounded-xl border border-slate-800 bg-slate-950 p-3.5";
+            card.innerHTML = `
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="rounded bg-blue-500/10 px-2 py-0.5 text-[10px] font-semibold text-blue-400">${escapeHtml(p.category || "Genel")}</span>
+                  <h3 class="mt-1 text-xs font-bold text-white">${escapeHtml(p.title || "Başlıksız")}</h3>
+                </div>
+                <button class="rounded-lg bg-red-600/20 px-2.5 py-1 text-xs font-medium text-red-400 hover:bg-red-600/30">Sil</button>
+              </div>
+              <p class="mt-1.5 text-xs text-slate-400 line-clamp-2">${escapeHtml(p.content || "")}</p>
+              <div class="mt-2 text-[11px] text-slate-500">Yazar: ${escapeHtml(p.author || p.uid || "-")}</div>
+            `;
+            card.querySelector("button").onclick = async () => {
+              await deleteDoc(doc(db, "community_posts", pSnap.id));
+              showToast("Forum başlığı silindi.");
+              loadCommunity();
+            };
+            postsList.appendChild(card);
+          });
+        }
+
+        const msgSnap = await getDocs(collection(db, "room_messages"));
+        if (msgSnap.empty) {
+          messagesList.innerHTML = `<div class="text-xs text-slate-500">Sohbet mesajı bulunamadı.</div>`;
+        } else {
+          messagesList.innerHTML = "";
+          msgSnap.forEach((mSnap) => {
+            const m = mSnap.data();
+            const row = document.createElement("div");
+            row.className = "flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950 p-3";
+            row.innerHTML = `
+              <div class="min-w-0 flex-1">
+                <div class="text-[11px] font-semibold text-blue-400">${escapeHtml(m.sender || "Öğrenci")} <span class="text-slate-500">(${escapeHtml(m.roomId || "Oda")})</span></div>
+                <div class="mt-0.5 truncate text-xs text-slate-200">${escapeHtml(m.text || "")}</div>
+              </div>
+              <button class="shrink-0 rounded-lg bg-red-600/20 px-2.5 py-1 text-xs font-medium text-red-400 hover:bg-red-600/30">Sil</button>
+            `;
+            row.querySelector("button").onclick = async () => {
+              await deleteDoc(doc(db, "room_messages", mSnap.id));
+              showToast("Mesaj silindi.");
+              loadCommunity();
+            };
+            messagesList.appendChild(row);
+          });
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // 4. Kullanıcılar
+    async function loadUsers() {
+      try {
+        const snap = await getDocs(collection(db, "users"));
+        document.getElementById("statUsers").textContent = snap.size;
+        cachedUsers = [];
+        snap.forEach((uSnap) => cachedUsers.push({ id: uSnap.id, ...uSnap.data() }));
+        renderUsers(cachedUsers);
+      } catch (err) {
+        document.getElementById("usersTableBody").innerHTML = `<tr><td colspan="4" class="py-4 text-red-400">Hata: ${err.message}</td></tr>`;
+      }
+    }
+
+    function renderUsers(list) {
+      const tbody = document.getElementById("usersTableBody");
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="4" class="py-4 text-slate-500">Kullanıcı kaydı bulunamadı.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = "";
+      list.forEach((u) => {
+        const isBanned = u.banned === true;
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td class="py-3 pr-4">
+            <div class="font-semibold text-white">${escapeHtml(u.displayName || u.name || "İsimsiz Öğrenci")}</div>
+            <div class="font-mono text-[11px] text-slate-500">${u.id}</div>
+          </td>
+          <td class="py-3 pr-4 text-slate-300">${escapeHtml(u.track || u.targetExam || "-")}</td>
+          <td class="py-3 pr-4">
+            <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+              isBanned ? "bg-red-500/15 text-red-400" : "bg-emerald-500/15 text-emerald-400"
+            }">${isBanned ? "Engelli" : "Aktif"}</span>
+          </td>
+          <td class="py-3 text-right">
+            <button class="rounded-lg px-2.5 py-1 text-xs font-medium ${
+              isBanned ? "bg-slate-800 text-slate-200 hover:bg-slate-700" : "bg-red-600/20 text-red-400 hover:bg-red-600/30"
+            }">${isBanned ? "Engeli Kaldır" : "Engelle"}</button>
+          </td>
+        `;
+        tr.querySelector("button").onclick = async () => {
+          await updateDoc(doc(db, "users", u.id), { banned: !isBanned });
+          showToast(isBanned ? "Kullanıcı engeli kaldırıldı." : "Kullanıcı engellendi.");
+          loadUsers();
+        };
+        tbody.appendChild(tr);
+      });
+    }
+
+    document.getElementById("userSearchInput").addEventListener("input", (e) => {
+      const q = e.target.value.toLowerCase();
+      const filtered = cachedUsers.filter((u) =>
+        (u.displayName || u.name || "").toLowerCase().includes(q) || u.id.toLowerCase().includes(q)
+      );
+      renderUsers(filtered);
+    });
+
+    // 5. Hata Logları
+    async function loadLogs() {
+      const tbody = document.getElementById("logsTableBody");
+      try {
+        const snap = await getDocs(collection(db, "dev_logs"));
+        document.getElementById("statLogs").textContent = snap.size;
+        if (snap.empty) {
+          tbody.innerHTML = `<tr><td colspan="4" class="py-4 text-slate-500">Kayıtlı hata yok.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = "";
+        snap.forEach((lSnap) => {
+          const d = lSnap.data();
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td class="py-3 pr-4 text-slate-400">${d.createdAt ? new Date(d.createdAt).toLocaleString("tr-TR") : "-"}</td>
+            <td class="py-3 pr-4 font-semibold text-amber-400">${escapeHtml(d.module || "Genel")}</td>
+            <td class="py-3 pr-4 text-slate-200">${escapeHtml(d.message || JSON.stringify(d))}</td>
+            <td class="py-3 text-right">
+              <button class="rounded-lg bg-slate-800 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-700">Çözüldü</button>
+            </td>
+          `;
+          tr.querySelector("button").onclick = async () => {
+            await deleteDoc(doc(db, "dev_logs", lSnap.id));
+            showToast("Log kaydı temizlendi.");
+            loadLogs();
+          };
+          tbody.appendChild(tr);
+        });
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="4" class="py-4 text-red-400">Hata: ${err.message}</td></tr>`;
+      }
+    }
+
+    document.getElementById("clearAllLogsBtn").addEventListener("click", async () => {
+      const snap = await getDocs(collection(db, "dev_logs"));
+      const deletions = [];
+      snap.forEach((d) => deletions.push(deleteDoc(doc(db, "dev_logs", d.id))));
+      await Promise.all(deletions);
+      showToast("Tüm hata kayıtları silindi.");
+      loadLogs();
+    });
+
+    // 6. AI Proxy Ping Testi
+    document.getElementById("pingAiBtn").addEventListener("click", async () => {
+      const statusEl = document.getElementById("aiHealthStatus");
+      statusEl.innerHTML = `<span class="text-blue-400">Test ediliyor...</span>`;
+      const start = performance.now();
+      try {
+        const res = await fetch(AI_PROXY_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ parts: [{ text: "OK" }] }] })
+        });
+        const ms = Math.round(performance.now() - start);
+        if (res.ok) {
+          statusEl.innerHTML = `<span class="text-emerald-400">Çevrimiçi (${ms} ms)</span>`;
+        } else {
+          statusEl.innerHTML = `<span class="text-red-400">Hata: HTTP ${res.status}</span>`;
+        }
+      } catch (e) {
+        statusEl.innerHTML = `<span class="text-red-400">Erişilemiyor</span>`;
+      }
+    });
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+  </script>
+</body>
+</html>
